@@ -7,6 +7,7 @@ import { createWorld, updateWorld, startMatch, restartMatch } from './world.js';
 import { drawGame } from './render.js';
 import { Input } from './input.js';
 import { applyShot } from './shots.js';
+import { assetsReady } from './assets.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -15,16 +16,23 @@ const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const state = createWorld(Number.isFinite(seedParam) ? seedParam : 20261207);
 const shot = params.get('shot');
 
-if (shot !== null) {
-  // Frozen staging: draw the scene once per animation frame, never update.
-  applyShot(state, shot);
-  const frozen = () => {
-    drawGame(ctx, state);
+// No real frame is drawn until every sprite, texture and font has
+// settled — a plain loading fill covers the wait. This gates the frozen
+// ?shot= staging loop too, so staged screenshots can never catch
+// half-loaded art.
+ctx.fillStyle = '#101418';
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+assetsReady.then(() => {
+  if (shot !== null) {
+    // Frozen staging: draw the scene once per animation frame, never update.
+    applyShot(state, shot);
+    const frozen = () => {
+      drawGame(ctx, state);
+      requestAnimationFrame(frozen);
+    };
     requestAnimationFrame(frozen);
-  };
-  requestAnimationFrame(frozen);
-} else {
-  const input = new Input(canvas);
+  } else {
+    const input = new Input(canvas);
   let last = performance.now();
   const frame = (now) => {
     const dt = Math.min(0.033, Math.max(0.0005, (now - last) / 1000));
@@ -48,6 +56,7 @@ if (shot !== null) {
     drawGame(ctx, state);
     requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
-}
+    requestAnimationFrame(frame);
+  }
+});
 
